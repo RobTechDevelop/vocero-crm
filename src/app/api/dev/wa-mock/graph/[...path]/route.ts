@@ -600,6 +600,27 @@ export async function POST(req: Request, ctx: Params) {
         { status: 400 }
       );
     }
+    /**
+     * Robtech — Meta rechaza con 131009 un interactivo mal armado. El mock lo
+     * reproduce cuando el cuerpo trae «rechaza-interactivo», para probar que
+     * sale como texto numerado.
+     */
+    if (
+      body.type === "interactive" &&
+      JSON.stringify(body.interactive ?? {}).includes("rechaza-interactivo")
+    ) {
+      return Response.json(
+        {
+          error: {
+            message: "(#131009) Parameter value is not valid",
+            type: "OAuthException",
+            code: 131009,
+            fbtrace_id: "mock",
+          },
+        },
+        { status: 400 }
+      );
+    }
     // Meta responde 132000 si los parámetros no cuadran con las {{n}} de la
     // plantilla aprobada. El mock lo replica para que un desfase no pase.
     if (body.type === "template") {

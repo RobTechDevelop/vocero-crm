@@ -77,7 +77,10 @@ export type MessageMediaDto = {
     | "document"
     | "sticker"
     | "location"
-    | "contacts";
+    | "contacts"
+    /** Robtech: saliente con botones / respuesta del cliente (src/lib/interactivo.ts). */
+    | "interactive"
+    | "interactive_reply";
   mimeType: string | null;
   fileName: string | null;
   fileSize: number | null;

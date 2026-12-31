@@ -1,3 +1,4 @@
+import { esInteractivo } from "@/lib/interactivo";
 import { eq } from "drizzle-orm";
 import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -36,7 +37,7 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
   let asset = rows[0];
   if (!asset) return apiError(404, "not_found", "Adjunto no encontrado");
 
-  if (asset.kind === "location" || asset.kind === "contacts") {
+  if (asset.kind === "location" || asset.kind === "contacts" || esInteractivo(asset.kind)) {
     // Sin binario: el payload viaja en el DTO del mensaje.
     return apiError(404, "no_binary", "Este adjunto no tiene archivo");
   }

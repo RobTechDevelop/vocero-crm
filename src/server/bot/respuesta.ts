@@ -3,6 +3,7 @@ import {
   MAX_TEXT_CHARS_ANY_CHANNEL,
   TEXT_TOO_LONG_ANY_CHANNEL,
 } from "@/server/channels/capabilities";
+import { interactivoEntrada, maxCuerpo } from "@/server/inbox/interactivo";
 
 /**
  * El cuerpo de `POST /api/bot/messages`: cómo contesta un cerebro.
@@ -10,7 +11,8 @@ import {
  * Vive fuera de la ruta porque un `route.ts` de Next solo puede exportar sus
  * métodos, y la prueba del contrato necesita leerlo.
  */
-export const cuerpoRespuesta = z.object({
+export const cuerpoRespuesta = z
+  .object({
   conversationId: z.string().min(1),
   // 022: el tope de aquí es el del canal que más admite; el de cada canal
   // lo comprueba el envío y sale como el mismo 422 `invalid_body` de siempre.
@@ -29,7 +31,26 @@ export const cuerpoRespuesta = z.object({
    * un fallo. Mismo nombre que en Vocero Cloud.
    */
   dropIfSuperseded: z.boolean().optional(),
-});
+  /**
+   * Robtech — Botones, lista o botón de enlace de WhatsApp. Opcional: sin él
+   * la respuesta es un texto, como siempre. `text` es el cuerpo del mensaje.
+   * Si el canal no tiene botones o Meta los rechaza, sale como texto con las
+   * opciones numeradas y la respuesta trae `fallback`. Ver
+   * `src/server/inbox/interactivo.ts` para los límites.
+   */
+  interactive: interactivoEntrada.optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.interactive) return;
+    const max = maxCuerpo(v.interactive.type);
+    if (v.text.length > max) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["text"],
+        message: `El cuerpo de un interactivo admite hasta ${max} caracteres (trae ${v.text.length})`,
+      });
+    }
+  });
 
 export type CuerpoRespuesta = z.infer<typeof cuerpoRespuesta>;
 

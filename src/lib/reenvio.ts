@@ -1,3 +1,5 @@
+import { esInteractivo } from "@/lib/interactivo";
+
 /**
  * 059 — Qué mensaje se puede reenviar y cómo (D1), y el gesto de deslizar
  * para responder en el celular (D6). Puro: lo usan el hilo y el servidor.
@@ -21,7 +23,10 @@ export function claseReenvio(m: {
   text: string | null;
   media: { kind: string } | null;
 }): ClaseReenvio | null {
-  if (m.media) return ADJUNTOS_REENVIABLES.has(m.media.kind) ? "adjunto" : null;
+  // Robtech: un interactivo no tiene archivo; se reenvía su texto (numerado).
+  if (m.media && !esInteractivo(m.media.kind)) {
+    return ADJUNTOS_REENVIABLES.has(m.media.kind) ? "adjunto" : null;
+  }
   if (TIPOS_SIN_REENVIO.has(m.type)) return null;
   return m.text && m.text.trim() ? "texto" : null;
 }

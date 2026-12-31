@@ -111,8 +111,26 @@ describe("contenidoEntrante: respuestas de botón (#78)", () => {
     ).toEqual({ type: "image", text: null });
   });
 
-  it("una respuesta de botón no lleva adjunto", () => {
-    expect(mediaInputFrom(botonDePlantilla)).toBeNull();
-    expect(mediaInputFrom(filaDeLista)).toBeNull();
+  // Robtech: antes no llevaba adjunto. Ahora el identificador del botón se
+  // conserva en un adjunto estructurado (`interactive_reply`, sin archivo)
+  // para el `reply` del despacho; el mensaje sigue entrando como texto.
+  it("una respuesta de botón conserva su identificador en un adjunto sin archivo", () => {
+    expect(mediaInputFrom(botonDePlantilla)).toMatchObject({
+      kind: "interactive_reply",
+      waMediaId: null,
+      fetchStatus: "available",
+      payload: { id: "No-Button-Payload", title: "No", source: "template" },
+    });
+    expect(mediaInputFrom(botonInteractivo)?.payload).toEqual({
+      id: "cancel-button",
+      title: "Cancel",
+      source: "button",
+    });
+    expect(mediaInputFrom(filaDeLista)?.payload).toEqual({
+      id: "priority_express",
+      title: "Priority Mail Express",
+      description: "Next Day to 2 Days",
+      source: "list",
+    });
   });
 });

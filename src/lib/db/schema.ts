@@ -549,6 +549,9 @@ export const mediaAsset = pgTable(
         "sticker",
         "location",
         "contacts",
+        // Robtech: mensajes interactivos (sin archivo; ver src/lib/interactivo.ts).
+        "interactive",
+        "interactive_reply",
       ],
     }).notNull(),
     /** media id de Graph (entrantes/salientes subidos); NULL en location/contacts. */

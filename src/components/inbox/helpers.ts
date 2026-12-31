@@ -42,6 +42,9 @@ const MEDIA_LABELS: Record<string, string> = {
   location: "Ubicación",
   contacts: "Contacto compartido",
   template: "Plantilla",
+  // Robtech: mensajes interactivos (src/lib/interactivo.ts).
+  interactive: "Mensaje con botones",
+  interactive_reply: "Respuesta de botón",
   // 074: tipos que se guardan aunque la bandeja no tenga vista propia.
   unsupported: "Mensaje no soportado",
   unknown: "Mensaje no soportado",

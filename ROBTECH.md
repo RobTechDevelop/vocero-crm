@@ -121,4 +121,47 @@ Reglas del proyecto que conviene recordar (detalle en `AGENTS.md` y `CLAUDE.md`)
 
 | Cambio | Rama / PR | ¿Propuesto al autor? |
 |---|---|---|
-| El calendario de Citas sombrea el aviso mínimo (de ahora a ahora + N h no se puede reservar); el interruptor «Mostrar aviso mínimo» lo oculta | `feat/aviso-minimo-calendario` | Pendiente |
+| El calendario de Citas sombrea el aviso mínimo (de ahora a ahora + N h no se puede reservar); el interruptor «Mostrar aviso mínimo» lo oculta | `feat/aviso-minimo-calendario` | Sí: [kevinrivm/vocero-crm#253](https://github.com/kevinrivm/vocero-crm/pull/253) |
+| Mensajes interactivos: el cerebro manda botones, lista y botón de enlace por `POST /api/bot/messages` (`interactive`), y el despacho trae `reply` con el id cuando el cliente toca uno. Ver «Mensajes interactivos» abajo | `feat/mensajes-interactivos` | Todavía no |
+
+## Mensajes interactivos
+
+Lo que n8n puede mandar en `POST /api/bot/messages` además de `text` (que pasa a ser el cuerpo del mensaje):
+
+```json
+{ "type": "buttons", "header": "Tu cita", "footer": "Clínica", "buttons": [{ "id": "dia_lunes", "title": "Lunes" }] }
+{ "type": "list", "button": "Ver horarios", "sections": [{ "title": "Mañana", "rows": [{ "id": "h_0900", "title": "09:00", "description": "Dra. Ruiz" }] }] }
+{ "type": "url", "label": "Pagar", "url": "https://..." }
+```
+
+- Límites de Meta (los revisa Vocero y responde 422 si no se cumplen): hasta 3 botones de 20 caracteres; lista con
+  hasta 10 opciones en total (título 24, descripción 72); cuerpo de 1,024 caracteres (4,096 en la lista); ids y
+  rótulos sin repetir. Detalle en `src/server/inbox/interactivo.ts`.
+- Si el canal no tiene botones (Instagram, Messenger, TikTok) o Meta rechaza el contenido, sale como **texto con
+  las opciones numeradas** y la respuesta trae `"fallback": "channel"` o `"rejected"`.
+- Cuando el cliente toca un botón, el despacho a n8n trae en ese mensaje `reply: { id, title, source }`
+  (`source`: `button`, `list` o `template`). `text` sigue trayendo el rótulo, como antes.
+- Cómo se guarda: como los adjuntos de ubicación y contactos (`media_asset` con `payload`, tipos `interactive` e
+  `interactive_reply`). **Sin migración**: no chocamos con la numeración de migraciones del autor. El `text` del
+  mensaje guardado es la versión numerada, para que el Laboratorio, la búsqueda y las vistas previas sigan
+  funcionando sin saber de botones.
+- Prueba de punta a punta: `scripts/e2e-interactivos.mjs` (ver su encabezado para el entorno).
+
+### Carrusel (pendiente, reservado)
+
+`"type": "carousel"` ya es parte del contrato pero responde `422 interactive_not_supported`. Antes de programarlo
+hay que decidir:
+
+1. **Dónde viven las imágenes.** Meta las descarga de una URL pública, y las de nuestro Vocero están detrás de
+   Cloudflare Access. Opciones: la web del cliente, un bucket público solo para eso, o subirlas a Meta
+   (`/media`) y mandar el id (hay que confirmar que el carrusel acepta `id` además de `link`).
+2. **Cómo avisa Meta del toque.** La documentación no muestra el webhook de un botón dentro de una tarjeta.
+   Lo más probable es que llegue como `button_reply` (y ya se guardaría con su id), pero hay que confirmarlo con
+   un teléfono real.
+3. **Las reglas de Meta:** de 2 a 10 tarjetas con imagen o video; todas con el mismo tipo y número de botones
+   (o un enlace, o botones de respuesta); cuerpo principal obligatorio de hasta 1,024; texto de tarjeta de hasta 160.
+4. **Respaldo en texto:** una línea por tarjeta con su texto y sus opciones numeradas.
+
+El punto de extensión es el mismo: un tipo más en `interactivoEntrada` y en `interactivoParaMeta`
+(`src/server/inbox/interactivo.ts`), su forma guardada y su texto en `src/lib/interactivo.ts`, y su burbuja en
+`src/components/inbox/interactivo-burbuja.tsx`.

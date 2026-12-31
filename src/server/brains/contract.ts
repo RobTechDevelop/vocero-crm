@@ -1,3 +1,4 @@
+import { KIND_RESPUESTA, leerRespuesta, type RespuestaInteractiva } from "@/lib/interactivo";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sourceUrlOf } from "@/server/inbox/remote-media";
 
@@ -43,6 +44,12 @@ export type MensajeDelEvento = {
   location?: UbicacionDelEvento;
   /** 031 — Solo si `type` es `contacts`: los nombres de las tarjetas. */
   contacts?: { name: string }[];
+  /**
+   * Robtech — Solo si el cliente tocó un botón o eligió una opción de una
+   * lista: el `id` que puso el cerebro (null si Meta no lo mandó) y el rótulo.
+   * `text` sigue trayendo el rótulo, como siempre.
+   */
+  reply?: RespuestaInteractiva;
 };
 
 /**
@@ -150,6 +157,8 @@ export type MensajeParaEvento = {
     payload?: unknown;
     /** 074 — Id interno del adjunto: el `mediaId` de los canales sociales. */
     assetId?: string | null;
+    /** Robtech — El tipo de adjunto: distingue la respuesta a un botón. */
+    kind?: string | null;
   } | null;
 };
 
@@ -248,6 +257,11 @@ function mensajeDelEvento(m: MensajeParaEvento): MensajeDelEvento {
   if (m.type === "contacts") {
     const nombres = nombresDeTarjetas(m.media?.payload);
     if (nombres.length) evento.contacts = nombres.map((name) => ({ name }));
+  }
+  // Robtech — Al final y solo cuando aplica: el cuerpo gemelo no cambia.
+  if (m.media?.kind === KIND_RESPUESTA) {
+    const respuesta = leerRespuesta(m.media.payload);
+    if (respuesta) evento.reply = respuesta;
   }
   return evento;
 }

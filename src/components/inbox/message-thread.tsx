@@ -43,6 +43,8 @@ import { AudioPlayer } from "./audio-player";
 import { esNoSoportado, formatBytes, mediaLabel, NO_SOPORTADO } from "./helpers";
 import { ForwardDialog } from "./forward-dialog";
 import { LinkedText } from "./linked-text";
+import { InteractivoBurbuja } from "./interactivo-burbuja";
+import { esInteractivo } from "@/lib/interactivo";
 import { QuoteBlock } from "./quote-block";
 import { emojiAlElegir, reaccionDelEquipo } from "@/lib/reacciones";
 import {
@@ -607,7 +609,11 @@ export function MessageThread({
         // 059 — Qué acciones tiene esta burbuja.
         const puedeCitar = Boolean(onReply && m.quotable) && !borrado;
         const puedeReenviar = Boolean(onForwarded && claseReenvio(m)) && !borrado;
-        const textoCopiable = borrado ? null : m.media ? m.media.caption : m.text;
+        const textoCopiable = borrado
+          ? null
+          : m.media && !esInteractivo(m.media.kind)
+            ? m.media.caption
+            : m.text;
         const reaccion = borrado ? undefined : accionReaccion(m);
         const tieneMenu =
           puedeCitar || puedeReenviar || Boolean(textoCopiable) || Boolean(reaccion);
@@ -665,6 +671,8 @@ export function MessageThread({
                     <Ban className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
                     {tr("Este mensaje fue eliminado")}
                   </span>
+                ) : m.media && esInteractivo(m.media.kind) ? (
+                  <InteractivoBurbuja media={m.media} text={m.text} />
                 ) : m.media ? (
                   <span className="block">
                     <MediaBlock media={m.media} />
@@ -743,7 +751,7 @@ export function MessageThread({
                       {tr("Ver lo que decía")}
                     </summary>
                     <p className="mt-1 whitespace-pre-wrap break-words border-l-2 border-border pl-2">
-                      {m.media
+                      {m.media && !esInteractivo(m.media.kind)
                         ? `${mediaLabel(m.type)}${m.media.caption ? ` — ${m.media.caption}` : ""}`
                         : m.text || "(sin texto)"}
                     </p>

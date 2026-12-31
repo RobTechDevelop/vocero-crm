@@ -8,7 +8,8 @@ import {
   pideCallarSiSuperado,
 } from "@/server/bot/respuesta";
 import { despachoDe, despachoSuperado } from "@/server/dispatch/outbox";
-import { IaPausadaEnEnvio, SendError, sendText } from "@/server/inbox/send";
+import { IaPausadaEnEnvio, SendError, sendInteractive, sendText } from "@/server/inbox/send";
+import { interactivoGuardado } from "@/server/inbox/interactivo";
 import { guardarRespuestaDePrueba } from "@/server/lab/sandbox";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,11 @@ export async function POST(req: Request) {
 
   const body = await parseBody(req, cuerpoRespuesta);
   if (!body.ok) return body.response;
+  // Robtech: el carrusel ya tiene nombre en el contrato, pero aún no se manda.
+  const interactivo = body.data.interactive;
+  if (interactivo?.type === "carousel") {
+    return apiError(422, "interactive_not_supported", "El carrusel todavía no está disponible");
+  }
 
   // Gate de handoff: el bot JAMÁS habla sobre una conversación pausada. Se
   // relee aquí porque entre que el bot pidió el contexto y armó su respuesta
@@ -101,11 +107,22 @@ export async function POST(req: Request) {
       organizationId,
       conversationId: body.data.conversationId,
       text: body.data.text,
+      // Robtech: en el Laboratorio el interactivo se guarda con sus botones.
+      ...(interactivo ? { interactivo: interactivoGuardado(body.data.text, interactivo) } : {}),
     });
     return Response.json({ messageId: guardada.messageId, status: "sent" });
   }
 
   try {
+    if (interactivo) {
+      const r = await sendInteractive({
+        conversationId: body.data.conversationId,
+        organizationId,
+        body: body.data.text,
+        interactive: interactivo,
+      });
+      return Response.json(r.fallback ? { messageId: r.messageId, fallback: r.fallback } : { messageId: r.messageId });
+    }
     const result = await sendText({
       conversationId: body.data.conversationId,
       organizationId,

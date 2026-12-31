@@ -1,3 +1,4 @@
+import { esInteractivo } from "@/lib/interactivo";
 import { eq } from "drizzle-orm";
 import { apiError } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -88,7 +89,7 @@ async function adjuntoGuardado(organizationId: string, assetId: string): Promise
     .from(schema.mediaAsset)
     .where(scoped(schema.mediaAsset.organizationId, organizationId, eq(schema.mediaAsset.id, assetId)))
     .limit(1);
-  if (!fila || fila.kind === "location" || fila.kind === "contacts") {
+  if (!fila || fila.kind === "location" || fila.kind === "contacts" || esInteractivo(fila.kind)) {
     return apiError(404, "not_found", "Adjunto no encontrado");
   }
   const asset =

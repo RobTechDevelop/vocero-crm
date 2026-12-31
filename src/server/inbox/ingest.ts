@@ -1,3 +1,5 @@
+import { KIND_RESPUESTA } from "@/lib/interactivo";
+import { respuestaDelWebhook } from "@/server/inbox/interactivo";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -163,6 +165,20 @@ export function mediaRemota(m: RemoteMedia): MediaInput {
  * Tolerante: payload incompleto → null (el mensaje se conserva sin adjunto).
  */
 export function mediaInputFrom(msg: WebhookMessage): MediaInput | null {
+  // Robtech: la respuesta a un botón entra como texto (#78) y su
+  // identificador se conserva aquí, para el cerebro (`reply` del despacho).
+  const respuesta = respuestaDelWebhook(msg);
+  if (respuesta) {
+    return {
+      kind: KIND_RESPUESTA,
+      waMediaId: null,
+      mimeType: null,
+      fileName: null,
+      caption: null,
+      payload: respuesta,
+      fetchStatus: "available",
+    };
+  }
   if (msg.type === "location" && msg.location) {
     const { latitude, longitude } = msg.location;
     if (typeof latitude !== "number" || typeof longitude !== "number") {

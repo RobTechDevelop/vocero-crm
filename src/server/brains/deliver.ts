@@ -51,6 +51,7 @@ function columnasDelMensaje() {
     fileName: schema.mediaAsset.fileName,
     payload: schema.mediaAsset.payload,
     assetId: schema.mediaAsset.id,
+    kind: schema.mediaAsset.kind,
   };
 }
 
@@ -65,6 +66,7 @@ function paraEvento(m: {
   fileName: string | null;
   payload: unknown;
   assetId: string | null;
+  kind?: string | null;
 }): MensajeParaEvento {
   return {
     id: m.id,
@@ -79,6 +81,7 @@ function paraEvento(m: {
           fileName: m.fileName,
           payload: m.payload,
           assetId: m.assetId,
+          kind: m.kind ?? null,
         }
       : null,
   };

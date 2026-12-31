@@ -52,6 +52,13 @@ import { isChannelEnabled } from "@/server/channels/enabled";
 import { serializeMessage } from "@/server/inbox/ingest";
 import { conCita, type CitaEncontrada } from "@/server/inbox/quotes";
 import {
+  interactivoGuardado,
+  interactivoParaMeta,
+  RECHAZOS_DE_CONTENIDO,
+  type InteractivoEnviable,
+} from "@/server/inbox/interactivo";
+import { KIND_INTERACTIVO, textoNumerado } from "@/lib/interactivo";
+import {
   saveMediaFile,
   uploadGraphMedia,
   validateOutgoing,
@@ -997,4 +1004,96 @@ async function callTiktokSend(target: SendTarget, text: string): Promise<string>
     }
     throw err;
   }
+}
+
+/**
+ * Robtech — Envía un mensaje interactivo de WhatsApp (botones, lista o botón
+ * de enlace) que pidió el cerebro.
+ *
+ * Nunca deja al cliente sin respuesta: si el canal no tiene botones
+ * (Instagram, Messenger, TikTok) o Meta rechaza el CONTENIDO, sale como texto
+ * con las opciones numeradas por el camino de siempre (`sendText`) y el
+ * resultado lo dice en `fallback`. Lo que queda en el hilo es lo que el
+ * cliente recibió. Los demás fallos (ventana, token, destino) se lanzan igual
+ * que en un texto.
+ *
+ * El saliente se guarda como `type: "interactive"` con `text` = la versión
+ * numerada (para todo lo que solo lee texto) y la estructura en un adjunto
+ * `interactive` (para la burbuja de la bandeja).
+ */
+export async function sendInteractive(input: {
+  conversationId: string;
+  organizationId: string;
+  /** El cuerpo del mensaje (el `text` del cerebro). */
+  body: string;
+  interactive: InteractivoEnviable;
+}): Promise<SendResult & { fallback?: "channel" | "rejected" }> {
+  const target = await prepareSend(input.conversationId, input.organizationId, true);
+  const guardado = interactivoGuardado(input.body, input.interactive);
+  const texto = textoNumerado(guardado);
+  const comoTexto = async (motivo: "channel" | "rejected") => {
+    const r = await sendText({
+      conversationId: input.conversationId,
+      organizationId: input.organizationId,
+      text: texto,
+      aiGenerated: true,
+    });
+    return { ...r, fallback: motivo };
+  };
+
+  if (!target.credentials) return comoTexto("channel");
+
+  let waMessageId: string;
+  try {
+    waMessageId = await callGraphSend(target.credentials, {
+      messaging_product: "whatsapp",
+      ...target.destinatario,
+      type: "interactive",
+      interactive: interactivoParaMeta(guardado),
+    });
+  } catch (err) {
+    if (!esRechazoDelContenido(err)) throw err;
+    // En el log solo la forma del mensaje, nunca su texto.
+    console.warn(
+      `[envío] Meta rechazó un interactivo (${guardado.type}) en ${input.conversationId} con ${(err as SendError).metaCode}; sale como texto numerado`
+    );
+    return comoTexto("rejected");
+  }
+
+  const db = getDb();
+  const assetRows = await db
+    .insert(schema.mediaAsset)
+    .values({
+      id: newId("mediaAsset"),
+      organizationId: input.organizationId,
+      kind: KIND_INTERACTIVO,
+      payload: guardado,
+      fetchStatus: "available",
+    })
+    .returning();
+  const asset = assetRows[0]!;
+
+  const messageId = await persistOutbound({
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    waMessageId,
+    type: "interactive",
+    text: texto,
+    status: "pending",
+    aiGenerated: true,
+    origin: "ai",
+    mediaAssetId: asset.id,
+    media: asset,
+  });
+  return { messageId };
+}
+
+/** Robtech — Meta rechazó el contenido del interactivo (ver `RECHAZOS_DE_CONTENIDO`). */
+export function esRechazoDelContenido(err: unknown): boolean {
+  return (
+    err instanceof SendError &&
+    err.code === "meta_error" &&
+    typeof err.metaCode === "number" &&
+    RECHAZOS_DE_CONTENIDO.has(err.metaCode)
+  );
 }

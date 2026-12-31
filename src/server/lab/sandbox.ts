@@ -1,3 +1,4 @@
+import { KIND_INTERACTIVO, textoNumerado, type InteractivoGuardado } from "@/lib/interactivo";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -15,16 +16,33 @@ export async function guardarRespuestaDePrueba(params: {
   organizationId: string;
   conversationId: string;
   text: string;
+  /**
+   * Robtech — Un interactivo de prueba: se guarda con su adjunto (la burbuja
+   * con botones) y el texto numerado, que es lo que lee la persona simulada.
+   */
+  interactivo?: InteractivoGuardado;
 }): Promise<{ messageId: string }> {
   const db = getDb();
   const messageId = newId("message");
+  let mediaAssetId: string | null = null;
+  if (params.interactivo) {
+    mediaAssetId = newId("mediaAsset");
+    await db.insert(schema.mediaAsset).values({
+      id: mediaAssetId,
+      organizationId: params.organizationId,
+      kind: KIND_INTERACTIVO,
+      payload: params.interactivo,
+      fetchStatus: "available",
+    });
+  }
   await db.insert(schema.message).values({
     id: messageId,
     organizationId: params.organizationId,
     conversationId: params.conversationId,
     direction: "out",
-    type: "text",
-    text: params.text,
+    type: params.interactivo ? "interactive" : "text",
+    text: params.interactivo ? textoNumerado(params.interactivo) : params.text,
+    mediaAssetId,
     status: "sent",
     aiGenerated: true,
     origin: "ai",
